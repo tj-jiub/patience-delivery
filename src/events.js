@@ -12,10 +12,10 @@ export function events(G) {
     if (b.mad) for (const n of G.mobs) if (!n.mad && !n.ko && !n.rag && n.st == 'idle') n.anger() }
   return {
     start() { G.pop(`E로 ${G.rides[0].o.n}를 타고 출발하세요`); if (G.truck.load.length) G.later(4, () => G.radio(`상자 ${G.truck.load.length}개는 트럭에 남았어요. 다 돌고 다시 오세요.`)); const t = G.orders.map(o => o[1]).find(Boolean); if (t) G.later(9, () => G.radio(t == 'fresh' ? '신선 상자부터 가세요. 늦으면 다 녹습니다.' : t == 'fragile' ? '깨짐 주의 상자는 절대 던지면 안 됩니다.' : '쌀은 한 번에 하나만 들 수 있어요.')) },
-    step(dt) { thief(dt); boss(dt); if (G.ord.offer && !told) { told = 1; G.radio('콜이 왔어요. 잡으면 가게에서 음식을 찾아 가져다주면 됩니다.') } },
+    step(dt) { thief(dt); boss(dt); G.tale.step(dt); if (G.ord.offer && !told) { told = 1; G.radio('콜이 왔어요. 잡으면 가게에서 음식을 찾아 가져다주면 됩니다.') } },
     loaded() { if (!G.save.day && !ld) { ld = 1; G.radio('좋아요. 싣고 꺼내는 건 G, 타는 건 E예요.') } },
-    given() { const n = G.day.done.length; if (n == dd.need && !dd.boss) G.radio('오늘 할 몫은 채웠습니다. 남은 건 덤이에요.') },
-    ko(n) { if (n === G.thief && !n.box) chaseN = null; if (n === G.boss) { G.won = 1; G.day.extra.push(['동네를 지킨 상금', D.boss]); G.radio('이겼다! 인내동은 우리가 지켰습니다!'); G.fx.win(); G.later(2.5, () => { for (const m of G.mobs) if (!m.ko && !m.rag) { m.fight = 'flee'; m.mad = false; m.say('사장님이 졌다!'); m.set('flee') } }) } },
+    given() { const n = G.day.done.length; G.tale.given(n); if (n == dd.need && !dd.boss) G.radio('오늘 할 몫은 채웠습니다. 남은 건 덤이에요.') },
+    ko(n) { if (n === G.thief && !n.box) chaseN = null; if (n === G.boss) { G.won = 1; G.day.extra.push(['동네를 지킨 상금', D.boss]); G.radio('이겼어요? ...그 친구, 많이 다쳤습니까?'); G.fx.win(); G.later(2.5, () => { for (const m of G.mobs) if (!m.ko && !m.rag) { m.fight = 'flee'; m.mad = false; m.say('사장님이 졌다!'); m.set('flee') } }) } },
     target() { if (chaseN && chaseN.box) return { p: chaseN.pos, name: '도둑 쫓기' }; if (dd.boss && !G.won && G.day.done.length >= dd.need && !P.hold.length) return { p: G.boss.pos, name: '어린이공원' }; return null },
     hint() { const o = G.target?.o, t = o && G.tagOf[o.name], m = o?.npc?.memo; return pick([...(m == 'quiet' ? [`${o.key}호는 벨 누르면 안 돼요. 문 앞에 두고 사진.`] : []), ...(m == 'sign' ? [`${o.key}호는 서명 꼭 받아요.`] : []), ...(t ? [`${TAG[t][0]} 상자는 ${TAG[t][1]}.`] : []), '맞기 직전에 막으면 받아칠 수 있어요.', '노란불이면 멈추세요. 빨간불에 지나가면 바로 찍힙니다.', 'Tab을 누르면 먼저 갈 집을 바꿀 수 있어요.', '번 돈으로 옆 상점에 들러 봐요.', '느낌표 두 개가 뜨면 막지 말고 피해요.', '화가 다 차면 못 참아요. 약국에 청심원 있어요.']) },
   } }

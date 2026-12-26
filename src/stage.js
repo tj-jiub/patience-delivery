@@ -3,8 +3,8 @@ import * as T from 'three'; import { HDRLoader } from 'three/addons/loaders/HDRL
 export const touch = matchMedia('(pointer:coarse)').matches;
 // env, bg 는 낮 하늘을 1로 본 밝기. 하늘 사진마다 다른 노출은 평균으로 맞춘다
 const SKY = {
-  sky: { az: 27, sun: 4.2, col: 0xfff0d8, env: 1.3, bg: 1.35, exp: 1, fog: [0xb4c6d6, 60, 430], glow: [.5, .42, .3], gr: [1.03, 1.01, .965], ray: .12 },
-  sunset: { az: 9, min: .27, sun: 5.2, col: 0xff9a4e, env: .55, bg: .9, exp: 1, fog: [0xa8806f, 40, 330], glow: [.75, .33, .1], gr: [1.06, 1, .94], ray: .45, lamp: .5, lmap: .35 },
+  sky: { az: 27, sun: 9.5, col: 0xffe6c2, env: .82, bg: 1.35, exp: 1, fog: [0xb4c6d6, 60, 430], glow: [.5, .42, .3], gr: [1.03, 1.01, .965], ray: .12 },
+  sunset: { az: 9, min: .27, sun: 9, col: 0xff9248, env: .5, bg: .9, exp: 1, fog: [0xa8806f, 40, 330], glow: [.75, .33, .1], gr: [1.06, 1, .94], ray: .45, lamp: .5, lmap: .35 },
   night: { az: 24, min: .7, sun: .28, col: 0x9db8ff, env: .085, bg: .05, exp: 1.2, lmap: 1.15, fog: [0x141a2a, 20, 300], glow: [.02, .025, .04], gr: [1.03, 1, .97], lamp: 1, amb: .4 },
   overcast: { az: 30, min: .9, sun: .5, col: 0xe8f0f8, env: .62, bg: .7, exp: .95, fog: [0x7f8a93, 18, 230], glow: [.06, .06, .06], gr: [.99, 1.005, 1.01], lamp: .35 },
 };
