@@ -47,7 +47,7 @@ export const DAYS = [
   { d: '목요일', t: '불 켜진 시내', sky: 'night', lv: 2, need: 6, homes: ['noisy', 'teacher', 'cook:fresh', 'singer', 'rapper'], calls: ['nurse:soup', 'tuber:jokbal', 'dev:pizza', 'yoga:coffee'], msg: ['밤에는 야식 콜이 터집니다. 시내 쪽이 돈이 돼요.', '인내아파트 엘리베이터는 또 고장입니다. 5층까지 걸어가세요.'] },
   { d: '금요일', t: '비 오는 날', sky: 'overcast', rain: 1, lv: 2, need: 7, thief: 2, homes: ['owner', 'refund', 'girl:fragile', 'man201', 'dad'], calls: ['rep:china', 'granny:soup', 'ceo:coffee', 'tuber:chicken'], msg: ['비 오면 콜이 두 배입니다. 길이 미끄러우니 브레이크는 미리.', '한빛마을 아파트 단지는 동쪽 큰길 건너편이에요.'] },
   { d: '토요일', t: '쌀 배달', sky: 'sky', lv: 3, need: 7, thief: 1, homes: ['teacher:heavy', 'coach:heavy', 'rep:heavy', 'perm', 'refund', 'nurse'], calls: ['idol:pizza', 'gamer:burger', 'dad:chicken', 'drunk:soup'], msg: ['햅쌀 특가가 터졌습니다. 전부 꼭대기 층입니다. 죄송합니다.', '무릎 조심하세요. 약국에 파스 있어요.'] },
-  { d: '일요일', t: '담판', sky: 'sunset', lv: 3, need: 4, boss: 1, homes: ['youth', 'granny', 'owner', 'noisy'], calls: ['tuber:pizza', 'coach:jokbal'], msg: ['총알택배 사장이 공원에서 기다린답니다. 이 동네를 걸고요.', '배달 끝내고 북쪽 어린이공원으로 가세요. 저는 응원만 하겠습니다.'] },
+  { d: '일요일', t: '담판', sky: 'sunset', lv: 3, need: 4, boss: 1, homes: ['youth', 'granny', 'owner', 'noisy'], calls: ['tuber:pizza', 'coach:jokbal'], msg: ['총알택배 사장이 공원에서 기다린답니다. 이 동네를 걸고요.', '배달 끝내고 북쪽 어린이공원으로 가세요. 귤 할머니 댁은 꼭 들러 주시고요.'] },
 ];
 export const endless = n => { const r = (a => () => (a = a * 16807 % 2147483647) / 2147483647)(n * 7919 + 13), all = Object.keys(HOME).sort(() => r() - .5), sky = ['sky', 'sunset', 'night', 'overcast'][r() * 4 | 0], tags = ['', '', '', 'fresh', 'fragile', 'heavy'], ks = Object.keys(DISH); return { d: `${n + 1}일차`, t: '오늘도 출근', sky, rain: sky == 'overcast' ? 1 : 0, lv: Math.min(6, 3 + (n - 7) * .4), need: 8, thief: 1 + (r() * 2 | 0), homes: all.slice(0, 6).map(h => { const t = tags[r() * 6 | 0]; return t ? h + ':' + t : h }), calls: all.slice(6, 11).map(h => h + ':' + ks[r() * ks.length | 0]), msg: ['인내동은 이제 우리 구역입니다.', '그래도 진상은 줄지 않네요. 오늘도 부탁합니다.'] } };
 export const dayOf = n => DAYS[n] || endless(n);
@@ -77,6 +77,6 @@ export const SAY = {
   watch: ['헐, 대박.', '방금 봤어?', '이거 찍어야 돼.', '싸운다, 싸워!'], hello: ['수고하세요.', '안녕하세요.', '택배 왔어요?'], flee: ['살려주세요!', '신고할 거예요!'], lose: ['졌어, 졌다고!', '그만, 그만!', '미안합니다...'], block: ['막아?', '어쭈?', '느려!'],
   granny: ['어디 어른한테!', '내가 왕년에 유도를 했어.'], who: ['누구세요?', '네, 나가요!', '잠시만요!'], good: ['감사합니다!', '빨리 왔네.'], bad: ['상자가 왜 이래요?', '이거 던지셨죠?'], me: ['야!', '택배요!', '으아아!', '비켜요!'], found: ['어, 왔네.', '오, 벌써?', '드디어 왔다!'],
   rival: ['비켜! 총알 지나간다!', '이 구역은 우리 거야!', '아직도 참을 인이야?'], rivalGo: ['느려 터졌네!', '콜은 내가 먼저 간다!'], rivalOut: ['으아악!', '내 오토바이!', '사장님!'],
-  thief: ['이건 우리가 배달할게!', '총알같이 간다!'], caught: ['에이, 걸렸네!', '사장님이 시켰어요!'], boss: ['네가 참을 인이냐.', '이 동네는 총알택배가 접수한다.', '참을성 좋다며? 어디 참아 봐.'],
+  thief: ['이건 우리가 배달할게!', '총알같이 간다!'], caught: ['에이, 걸렸네!', '사장님이 시켰어요!', '우리 사장님은 안 참아!'], boss: ['네가 새 기사냐. 소장이 참으라고 하디?', '나는 한 번 참고 십 년을 못 잤다.', '참을성 좋다며? 어디 참아 봐.'],
 };
 export const POW = ['퍽', '빡', '쿵', '짝', '뻑'];

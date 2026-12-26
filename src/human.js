@@ -25,9 +25,11 @@ export async function preload(names){await Promise.all(names.map(loadGLB))}
 const t1=V(),t2=V(),q1=Q();
 // 검은 머리 그림을 흰머리로 바꾼다. 투명한 곳은 그대로 둔다
 const gm=new Map;function gray(t){if(!t?.image)return t;if(gm.has(t))return gm.get(t);const c=document.createElement('canvas'),w=c.width=t.image.width,h=c.height=t.image.height,x=c.getContext('2d');x.drawImage(t.image,0,0);const d=x.getImageData(0,0,w,h),a=d.data;for(let i=0;i<a.length;i+=4){const v=Math.min(235,120+(a[i]+a[i+1]+a[i+2])*.55);a[i]=v;a[i+1]=v*.985;a[i+2]=v*.96}x.putImageData(d,0,0);const n=t.clone();n.source=new THREE.Source(c);n.needsUpdate=true;gm.set(t,n);return n}
+// 머리카락과 눈썹 끝을 톱니 없이 옅어지게 한다. 투명 그리기 대신 계단 현상 줄이기의 점 수로 나눠서 그리는 순서에 영향을 받지 않는다
+const soft=m=>{m.alphaToCoverage=true;m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>','diffuseColor.a=smoothstep(.08,.72,diffuseColor.a);if(diffuseColor.a<.1)discard;')}};
 export class Human{
  constructor(gltf,key){this.key=key;this.meta=META[key];this.root=new THREE.Group();this.root.updateMatrixWorld=function(f){if(this.visible||f)THREE.Object3D.prototype.updateMatrixWorld.call(this,f)};this.fig=clone(gltf.scene);this.root.add(this.fig);this.b={};this.mats=[];
-  this.fig.traverse(o=>{if(o.isBone)this.b[o.name]=o;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;const m=o.material=o.material.clone();this.mats.push(m);if(m.transparent||m.alphaTest){m.transparent=false;m.alphaTest=.42;m.side=2;m.depthWrite=true}
+  this.fig.traverse(o=>{if(o.isBone)this.b[o.name]=o;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;const m=o.material=o.material.clone();this.mats.push(m);if(m.transparent||m.alphaTest){m.transparent=false;m.alphaTest=.42;soft(m);m.side=2;m.depthWrite=true}
     if(/skin/.test(m.name))m.roughness=.5;glowEdge(m,/skin/.test(m.name)?'SKIN':'CLOTH');if(/hair|brow/.test(m.name)&&key=='granny')m.map=gray(m.map);if(o.morphTargetDictionary?.blink!==undefined)this.face=o}});
   this.root.updateMatrixWorld(true);this.bones=[];this.fig.traverse(o=>{if(o.isBone){o.userData.r={q:o.getWorldQuaternion(Q()),l:o.quaternion.clone(),w:Q()};this.bones.push(o)}});
   const wp=n=>this.b[n].getWorldPosition(V());this.rest={};for(const[k,[a,b]]of Object.entries(DIRS))if(this.b[b])this.rest[k]=wp(b).sub(wp(a)).normalize();this.dirOf=Object.fromEntries(Object.entries(DIRS).map(([k,v])=>[v[0],k]));

@@ -17,6 +17,30 @@ export function grit(m, kind) {
       #ifdef G_GROUND
       gP=uWet*smoothstep(.47,.6,g1.g*.75+g2.b*.25)*step(.6,gA.y);diffuseColor.rgb*=mix(1.,.5,gP)*mix(1.,.82,smoothstep(.55,.8,g2.a));
       #endif`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor*mix(1.12,.82,gL)+(gM-.5)*.22,.05,1.);roughnessFactor=mix(roughnessFactor,.05,gP);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,gP));') }; return m }
+// 창문 안쪽에 방이 있는 것처럼 보이게 한다. 유리 뒤에 상자 모양 방을 계산해 그리므로 보는 각도에 따라 안쪽이 움직인다. PC만
+export function glassRoom(m, night, lit) {
+  if (matchMedia('(pointer:coarse)').matches) return m; m.defines = { ...m.defines, R_ON: lit ? '1.' : '(step(.86,rh(floor(vRw*.3)))*.6)' }; m.onBeforeCompile = s => { s.uniforms.uNi = { value: night };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRw,vRn;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvRw=(modelMatrix*vec4(transformed,1.)).xyz;vRn=mat3(modelMatrix)*objectNormal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+    varying vec3 vRw,vRn;uniform float uNi;
+    float rh(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+    vec3 inRoom(vec3 w,vec3 N,float on){vec3 e=normalize(w-cameraPosition),T=vec3(-N.z,0.,N.x);vec3 sz=vec3(3.1,2.8,3.4),d=vec3(dot(e,T),e.y,max(-dot(e,N),.02));vec2 U=vec2(dot(w,T)+.4,w.y-.05),c=floor(U/sz.xy);vec3 p=vec3(U-c*sz.xy,0.),id=vec3(c,floor(dot(w,N)*.5)+T.x*7.);
+      float r1=rh(id+1.7),r2=rh(id+9.2),r3=rh(id+23.),r4=rh(id+41.);d+=step(abs(d),vec3(1e-4))*1e-4;vec3 t=(step(0.,d)*sz-p)/d;float tm=min(t.x,min(t.y,t.z));vec3 h=p+d*tm;
+      vec3 wl=mix(vec3(.62,.56,.46),mix(vec3(.42,.5,.52),vec3(.6,.44,.38),step(.7,r2)),step(.45,r1)),col=wl;
+      if(tm==t.y)col=d.y<0.?vec3(.3,.2,.12)*(.85+.15*step(.5,fract(h.x*2.5))):vec3(.7);
+      else if(tm==t.z){float f=step(h.y,.75+r3*.35)*step(abs(h.x-sz.x*(.3+.4*r4)),.75);col=mix(col,mix(vec3(.2,.13,.08),vec3(.16,.2,.26),step(.5,r3)),f);float q=step(abs(h.x-sz.x*(.7-.4*r4)),.36)*step(abs(h.y-1.65),.26);col=mix(col,vec3(.12+.3*r2,.2,.24+.2*r1),q);}
+      else{float f=step(h.y,1.9)*step(abs(h.z-2.3),.55);col=mix(col,vec3(.25,.17,.1),f*step(.4,r4));}
+      float bulb=exp(-distance(h,vec3(sz.x*.5,2.5,1.7))*.55),day=exp(-h.z*.75)*.5+.05;vec3 L=vec3(day)*(1.-uNi)*.75+on*mix(vec3(1.,.72,.42),vec3(.86,.93,1.),step(.72,r2))*bulb*(uNi*3.2+.5);vec3 o=col*L;
+      float cw=r3<.62?.16+.5*r1:0.,cx=r4<.5?p.x:sz.x-p.x,cv=smoothstep(cw*sz.x+.02,cw*sz.x,cx);float fold=.72+.28*sin(p.x*34.+sin(p.x*9.)*2.);vec3 cc=mix(vec3(.74,.7,.62),mix(vec3(.45,.52,.6),vec3(.62,.42,.4),step(.8,r1)),step(.6,r2));
+      o=mix(o,cc*fold*(.24*(1.-uNi)+on*uNi*.62*vec3(1.,.78,.52)+.02),cv);
+      if(r3>.86){float b=fract(p.y*17.);o=mix(o,vec3(.62,.62,.58)*(.45+.55*b)*(.3*(1.-uNi)+on*uNi*.6+.02),step(.6+r1,p.y));}
+      return o;}`).replace('#include <emissivemap_fragment>', `if(abs(vRn.y)<.5){diffuseColor.rgb=vec3(.012);totalEmissiveRadiance=inRoom(vRw,normalize(vec3(vRn.x,0.,vRn.z)),R_ON);}`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(abs(vRn.y)<.5){vec3 pq=floor(vec3(vRw.x+vRw.z,vRw.y,0.)*vec3(.95,.8,1.));normal=normalize(normal+(vec3(rh(pq+3.),rh(pq+5.),rh(pq+8.))-.5)*.05+.012*sin(vRw.yzx*2.3+vRw.zxy*1.7));}') }; return m }
+// 차의 문 틈, 손잡이, 밑동 먼지. 차 앞이 +z 인 좌표에서 계산한다
+export const CARFX = `float carFx(vec3 p,vec3 n,inout vec3 c){float sd=smoothstep(.55,.8,abs(n.x)),k=1.,wx=.007+fwidth(p.z)*.7,wy=.006+fwidth(p.y)*.7;
+  k=min(k,1.-(1.-smoothstep(wy*.6,wy*1.6,abs(p.y-.37)))*.55*sd*step(abs(p.z),1.05));
+  k=min(k,1.-(1.-smoothstep(wx*.6,wx*1.6,abs(abs(p.x)-.7)))*.5*smoothstep(.6,.9,n.y)*step(1.02,p.z)*step(p.y,1.02));
+  k*=1.-.22*sd*smoothstep(.03,0.,abs(p.y-.66));c=mix(c,vec3(.2,.18,.15),smoothstep(.6,.22,p.y)*.4);if(p.y<.31)c*=.25;return k;}`;
 // 밤 불빛 지도. 가로등과 가게 불빛이 바닥과 벽 아래쪽에 번진 모습을 위에서 내려다본 그림 한 장
 const LM = Object.assign(document.createElement('canvas'), { width: 896, height: 992 }), LB = [-90, -175, 280, 310], LT = new T.CanvasTexture(LM); LT.generateMipmaps = false; LT.minFilter = T.LinearFilter;
 export function glow(lamps, shops) { const g = LM.getContext('2d'), k = LM.width / LB[2]; g.fillStyle = '#000'; g.fillRect(0, 0, LM.width, LM.height); g.globalCompositeOperation = 'lighter'; const blob = (x, z, r, c, a) => { const X = (x - LB[0]) * k, Z = (z - LB[1]) * k, q = g.createRadialGradient(X, Z, 0, X, Z, r * k); for (const [s, v] of [[0, 1], [.25, .72], [.5, .32], [.75, .09], [1, 0]]) q.addColorStop(s, `rgba(${c},${v * a})`); g.fillStyle = q; g.fillRect(X - r * k, Z - r * k, r * k * 2, r * k * 2) }; for (const l of lamps) blob(l.x, l.z, 12, '255,186,112', .62); for (const [x, z, c] of shops) blob(x, z, 7.5, c, .55); LT.flipY = false; LT.needsUpdate = true }
