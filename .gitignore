@@ -1,0 +1,8 @@
+node_modules
+dist
+.shots
+
+assets/ph/
+assets/tmp/
+backup/
+docs/

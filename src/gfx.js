@@ -1,0 +1,65 @@
+// 그림의 질감과 후처리. 그늘(AO), 젖은 바닥 반사, 빛 번짐, 색 보정, 안개
+import * as T from 'three';
+export const WET = { value: 0 };
+// 얼룩 무늬 한 장. 벽과 바닥이 똑같이 반복돼 보이지 않게 한다
+export const NOISE = (() => { const N = 256, out = new Uint8Array(N * N * 4), oct = (n, seed) => { let r = seed; const g = Array.from({ length: n * n }, () => (r = r * 16807 % 2147483647) / 2147483647); return (x, y) => { const u = x / N * n, v = y / N * n, i = u | 0, j = v | 0, s = t => t * t * (3 - 2 * t), a = s(u - i), b = s(v - j), q = (p, o) => g[(o % n) * n + p % n]; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b } }; for (let c = 0; c < 4; c++) { const L = [4, 9, 19, 41, 83].map((n, i) => [oct(n, 91 + c * 977 + i * 131), .5 ** i]); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, w = 0; for (const [f, k] of L) { s += f(x, y) * k; w += k } out[(y * N + x) * 4 + c] = Math.max(0, Math.min(255, ((s / w - .5) * 1.9 + .5) * 255)) } } const t = new T.DataTexture(out, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t })();
+// 벽은 빗물 자국과 밑동 때, 바닥은 얼룩과 물웅덩이
+export function grit(m, kind) {
+  m.defines = { ...m.defines, ['G_' + kind]: 1 };
+  m.onBeforeCompile = s => { s.uniforms.tN = { value: NOISE }; s.uniforms.uWet = WET;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGw,vGn;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvGw=(modelMatrix*vec4(transformed,1.)).xyz;vGn=mat3(modelMatrix)*objectNormal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGw,vGn;uniform sampler2D tN;uniform float uWet;').replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 gA=abs(vGn);vec2 gU=gA.y>.6?vGw.xz:gA.x>gA.z?vGw.zy:vGw.xy;vec4 g1=texture2D(tN,gU*.019),g2=texture2D(tN,gU*.16);float gM=g1.r*.6+g2.g*.4,gL=dot(diffuseColor.rgb,vec3(.3,.59,.11)),gP=0.;
+      diffuseColor.rgb*=mix(.72,1.2,gM);
+      #ifdef G_WALL
+      diffuseColor.rgb*=mix(.8,1.04,texture2D(tN,vec2(gU.x*.33,gU.y*.02)).b)*mix(.78,1.,smoothstep(0.,1.1,vGw.y+g2.r*.6));
+      #endif
+      #ifdef G_GROUND
+      gP=uWet*smoothstep(.47,.6,g1.g*.75+g2.b*.25)*step(.6,gA.y);diffuseColor.rgb*=mix(1.,.5,gP)*mix(1.,.82,smoothstep(.55,.8,g2.a));
+      #endif`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor*mix(1.12,.82,gL)+(gM-.5)*.22,.05,1.);roughnessFactor=mix(roughnessFactor,.05,gP);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,gP));') }; return m }
+// 밤 불빛 지도. 가로등과 가게 불빛이 바닥과 벽 아래쪽에 번진 모습을 위에서 내려다본 그림 한 장
+const LM = Object.assign(document.createElement('canvas'), { width: 896, height: 992 }), LB = [-90, -175, 280, 310], LT = new T.CanvasTexture(LM); LT.generateMipmaps = false; LT.minFilter = T.LinearFilter;
+export function glow(lamps, shops) { const g = LM.getContext('2d'), k = LM.width / LB[2]; g.fillStyle = '#000'; g.fillRect(0, 0, LM.width, LM.height); g.globalCompositeOperation = 'lighter'; const blob = (x, z, r, c, a) => { const X = (x - LB[0]) * k, Z = (z - LB[1]) * k, q = g.createRadialGradient(X, Z, 0, X, Z, r * k); for (const [s, v] of [[0, 1], [.25, .72], [.5, .32], [.75, .09], [1, 0]]) q.addColorStop(s, `rgba(${c},${v * a})`); g.fillStyle = q; g.fillRect(X - r * k, Z - r * k, r * k * 2, r * k * 2) }; for (const l of lamps) blob(l.x, l.z, 12, '255,186,112', .62); for (const [x, z, c] of shops) blob(x, z, 7.5, c, .55); LT.flipY = false; LT.needsUpdate = true }
+// 안개. 해 쪽은 밝고, 높은 곳은 옅다
+export function haze(sun, col, k, night = 0) { const v = a => `vec3(${a.map(x => x.toFixed(4)).join()})`, C = T.ShaderChunk; if (night) { T.ShaderLib.physical.uniforms.tLit = { value: LT }; C.emissivemap_pars_fragment += '\n#ifdef USE_FOG\nuniform sampler2D tLit;\n#endif'; C.lights_fragment_end += `\n#ifdef USE_FOG\n{vec3 lp=cameraPosition+vFogW;reflectedLight.indirectDiffuse+=diffuseColor.rgb*texture2D(tLit,(lp.xz-vec2(${LB[0]}.,${LB[1]}.))/vec2(${LB[2]}.,${LB[3]}.)).rgb*${night.toFixed(2)}*mix(1.,.12,smoothstep(1.5,8.,lp.y));}\n#endif` }
+  C.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif'; C.fog_vertex = '#ifdef USE_FOG\nvFogW=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;\n#endif'; C.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogNear;uniform float fogFar;varying vec3 vFogW;\n#endif';
+  C.fog_fragment = `#ifdef USE_FOG\nfloat fogD=length(vFogW);vec3 fogW=vFogW/max(fogD,.001);float fogS=pow(max(dot(fogW,${v(sun)}),0.),5.);float fogF=1.-exp(-pow(max(fogD-fogNear*.3,0.)/fogFar*1.5,1.35));fogF*=mix(1.,.45,smoothstep(12.,75.,cameraPosition.y+vFogW.y));gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor+${v(col)}*fogS*${k.toFixed(3)},fogF);\n#endif` }
+
+// ---------- 후처리
+const VS = 'varying vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,1.,1.);}', tri = () => { const g = new T.BufferGeometry; g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); return g };
+const pass = (fs, uniforms, o = {}) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false, toneMapped: false, fog: false, ...o });
+export function post(ren, sc, cam, { samples = 4, grade = [1, 1, 1] } = {}) {
+  const HF = { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: false }, A = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples }); A.depthTexture = new T.DepthTexture(4, 4, T.FloatType); const G = new T.WebGLRenderTarget(4, 4, HF), B = Array.from({ length: 5 }, () => new T.WebGLRenderTarget(4, 4, HF)), S = new T.Scene, C = new T.Camera, Q = new T.Mesh(tri(), null); Q.frustumCulled = false; S.add(Q); S.matrixWorldAutoUpdate = false;
+  const U = { q: 2, ssr: 0 }, run = (m, to, clear) => { Q.material = m; ren.setRenderTarget(to); if (clear) ren.clear(); ren.render(S, C) };
+  const uG = { tD: { value: A.depthTexture }, tC: { value: A.texture }, tN: { value: NOISE }, px: { value: new T.Vector2 }, tn: { value: new T.Vector2 }, nf: { value: new T.Vector2 }, iv: { value: new T.Matrix4 }, vm: { value: new T.Matrix4 }, cp: { value: new T.Vector3 }, wet: { value: 0 }, ssr: { value: 0 } };
+  // 구석의 그늘과 젖은 바닥 반사. 절반 크기로 계산한다
+  const mG = pass(`varying vec2 u;uniform sampler2D tD,tC,tN;uniform vec2 px,tn,nf;uniform mat4 iv,vm;uniform vec3 cp;uniform float wet,ssr;
+    float zAt(vec2 p){float d=textureLod(tD,p,0.).r;return nf.x*nf.y/(nf.y-(nf.y-nf.x)*d);}
+    vec3 vp(vec2 p){float z=zAt(p);return vec3((p*2.-1.)*tn*z,-z);}
+    void main(){vec3 P=vp(u);if(-P.z>nf.y*.98){gl_FragColor=vec4(0,0,0,1);return;}
+      vec3 a=vp(u+vec2(px.x,0.))-P,b=P-vp(u-vec2(px.x,0.)),c=vp(u+vec2(0.,px.y))-P,d=P-vp(u-vec2(0.,px.y));vec3 N=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));
+      vec2 fc=floor(gl_FragCoord.xy);float n=fract(52.9829189*fract(dot(mod(fc,4.),vec2(.06711056,.00583715)*17.)));
+      float r=clamp(.75/-P.z,.004,.12),ao=0.;
+      for(int i=0;i<9;i++){float k=(float(i)+n+.3)/9.3,t=k*11.+n*6.283;vec2 o=vec2(cos(t)*tn.y/tn.x,sin(t))*r*k;vec3 v=vp(u+o)-P;float l=dot(v,v);ao+=max(0.,dot(v,N)-.02-.003*-P.z)/(l+.05)*step(l,2.6);}
+      ao=max(1.-ao*.2,.38);ao=mix(ao,1.,smoothstep(45.,90.,-P.z));vec3 R=vec3(0.);
+      if(ssr>0.){vec3 W=(iv*vec4(P,1.)).xyz,wn=mat3(iv)*N;if(wn.y>.85&&W.y<.3&&W.y>-.3){vec4 g1=texture2D(tN,W.xz*.019),g2=texture2D(tN,W.xz*.16);float pd=smoothstep(.47,.6,g1.g*.75+g2.b*.25);vec3 V=normalize(W-cp);float fr=.04+.96*pow(1.-max(-V.y,0.),4.),st=ssr*mix(.35,1.,pd)*fr;
+        vec3 rd=normalize(vec3(V.x,-V.y+(g2.r-.5)*.03*(1.-pd),V.z)),vd=(vm*vec4(rd,0.)).xyz;float t=.15+n*.25,hit=0.;vec2 q=u;for(int i=0;i<26;i++){vec3 s=P+vd*t;if(s.z>-.1)break;q=s.xy/(-s.z*tn)*.5+.5;if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)break;float z=zAt(q),e=-s.z-z;if(e>0.&&e<.35+t*.22){hit=1.;break;}t+=.12+t*.17;}
+        if(hit>0.){vec2 ed=smoothstep(vec2(0.),vec2(.12),q)*smoothstep(vec2(0.),vec2(.12),1.-q);R=min(textureLod(tC,q,0.).rgb,vec3(6.))*st*ed.x*ed.y*exp(-t*.02);}}}
+      gl_FragColor=vec4(R,ao);}`, uG);
+  // 그늘과 반사를 원래 그림에 얹는다. 팔과 손에 든 물건보다 먼저 그려진다
+  const lay = new T.Mesh(tri(), pass('varying vec2 u;uniform sampler2D tG;uniform vec2 px;void main(){vec4 a=vec4(0.);for(int i=0;i<9;i++)a+=texture2D(tG,u+(vec2(i%3,i/3)-1.)*px*1.33);gl_FragColor=a/9.;}', { tG: { value: G.texture }, px: { value: new T.Vector2 } }, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.SrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor })); lay.renderOrder = -999; lay.frustumCulled = false; lay.layers.set(1); lay.matrixAutoUpdate = false; sc.add(lay);
+  const mD = pass('varying vec2 u;uniform sampler2D t;uniform vec2 px;uniform float f;void main(){vec3 a=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec3 c=texture2D(t,u+(vec2(i&1,i>>1)*2.-1.)*px).rgb;float l=max(c.r,max(c.g,c.b)),k=f>0.?1./(1.+l):1.;c=min(c,vec3(24.));if(f>0.)c*=max(0.,l-f)/max(l,.001);a+=c*k;w+=k;}gl_FragColor=vec4(a/w,1.);}', { t: { value: null }, px: { value: new T.Vector2 }, f: { value: 0 } });
+  const mU = pass('varying vec2 u;uniform sampler2D t;uniform vec2 px;void main(){vec3 a=texture2D(t,u).rgb*2.;for(int i=0;i<4;i++)a+=texture2D(t,u+(vec2(i&1,i>>1)*2.-1.)*px).rgb+texture2D(t,u+vec2(i<2?float(i*2-1):0.,i<2?0.:float(i*2-5))*px*1.4).rgb*.5;gl_FragColor=vec4(a/8.,1.);}', { t: { value: null }, px: { value: new T.Vector2 } }, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor });
+  const mF = pass(`varying vec2 u;uniform sampler2D t,b;uniform vec2 px;uniform float bk,sh,tm;uniform vec3 gr;
+    #include <tonemapping_pars_fragment>
+    void main(){vec3 c=texture2D(t,u).rgb,n=texture2D(t,u+vec2(0.,px.y)).rgb,s=texture2D(t,u-vec2(0.,px.y)).rgb,e=texture2D(t,u+vec2(px.x,0.)).rgb,w=texture2D(t,u-vec2(px.x,0.)).rgb;
+      vec3 lo=min(c,min(min(n,s),min(e,w))),hi=max(c,max(max(n,s),max(e,w)));c=clamp(c+(c*4.-n-s-e-w)*sh,lo*.9,hi*1.1);
+      c+=texture2D(b,u).rgb*bk;c=ACESFilmicToneMapping(c);
+      float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.06);c*=mix(vec3(.99,1.,1.02),gr,smoothstep(.05,.65,l));c=c*(1.+.09*(c-.5)*(1.-c)*4.);
+      vec2 q=u-.5;c*=1.-dot(q,q)*.42;c=clamp(c,0.,1.);c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));c+=(fract(sin(dot(gl_FragCoord.xy+tm,vec2(12.9898,78.233)))*43758.5453)-.5)*.014;gl_FragColor=vec4(c,1.);}`, { t: { value: A.texture }, b: { value: B[0].texture }, px: { value: new T.Vector2 }, bk: { value: .1 }, sh: { value: .09 }, tm: { value: 0 }, gr: { value: new T.Vector3(...grade) }, toneMappingExposure: { value: 1 } });
+  const v2 = new T.Vector2; let sz = '', n = 0;
+  return Object.assign(U, { A, grade: mF.uniforms,
+    size() { ren.getDrawingBufferSize(v2); const k = v2.x + 'x' + v2.y; if (k == sz) return; sz = k; const [w, h] = [v2.x, v2.y], half = (a, i) => Math.max(1, a >> i); A.setSize(w, h); G.setSize(half(w, 1), half(h, 1)); B.forEach((t, i) => t.setSize(half(w, i + 1), half(h, i + 1))); uG.px.value.set(2 / w, 2 / h); lay.material.uniforms.px.value.set(2 / w, 2 / h); mF.uniforms.px.value.set(1 / w, 1 / h) },
+    // 세상 → 그늘과 반사 → 팔 → 빛 번짐 → 색
+    draw(world, arms) { this.size(); A.resolveDepthBuffer = U.q > 1; ren.setRenderTarget(A); ren.clear(); world(); const on = U.q > 1; lay.visible = on; if (on) { cam.projectionMatrix; uG.tn.value.set(1 / cam.projectionMatrix.elements[0], 1 / cam.projectionMatrix.elements[5]); uG.nf.value.set(cam.near, cam.far); uG.iv.value.copy(cam.matrixWorld); uG.vm.value.copy(cam.matrixWorldInverse); uG.cp.value.setFromMatrixPosition(cam.matrixWorld); uG.ssr.value = U.ssr; run(mG, G) } A.resolveDepthBuffer = false; ren.setRenderTarget(A); ren.clearDepth(); arms();
+      if (U.q > 0) { let src = A; B.forEach((t, i) => { mD.uniforms.t.value = src.texture; mD.uniforms.px.value.set(.5 / t.width, .5 / t.height); mD.uniforms.f.value = i ? 0 : .9; run(mD, t); src = t }); for (let i = 4; i > 0; i--) { mU.uniforms.t.value = B[i].texture; mU.uniforms.px.value.set(1 / B[i].width, 1 / B[i].height); run(mU, B[i - 1]) } } mF.uniforms.tm.value = n++ % 97; mF.uniforms.toneMappingExposure.value = ren.toneMappingExposure; run(mF, null) } }) }

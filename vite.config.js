@@ -1,0 +1,1 @@
+import{defineConfig}from'vite';export default defineConfig({server:{watch:{ignored:['**/.shots/**','**/backup/**','**/blender/**','**/assets/**']}},base:'./',build:{target:'es2022',chunkSizeWarningLimit:1500}});

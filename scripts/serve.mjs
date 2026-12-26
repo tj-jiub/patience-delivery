@@ -1,0 +1,5 @@
+// 검사용 정적 서버. node scripts/serve.mjs 폴더 포트
+import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { resolve, sep, extname } from 'node:path';
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff' };
+export const serve = (dir, port = 0) => new Promise(ok => { const root = resolve(dir), s = http.createServer(async (q, r) => { let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html'; const f = resolve(root, '.' + p); if (!f.startsWith(root + sep)) return r.writeHead(403).end(); try { const d = await readFile(f); r.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }).end(d) } catch { r.writeHead(404).end() } }).listen(port, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${s.address().port}/`, close: () => s.close() })) });
+if (process.argv[1]?.endsWith('serve.mjs')) console.log((await serve(process.argv[2] || 'dist', +process.argv[3] || 0)).url);
