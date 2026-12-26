@@ -18,6 +18,8 @@ export function settle(d, total = 5) {
   const w = d.done.reduce((a, b) => (!a || b.star < a.star ? b : a), null), beat = d.done.find(x => d.vic[x.name]), review = !w || lost > 2 ? ['택배 언제 와요?', '배송 조회만 열 번 한 손님', 1] : beat ? ['기사님이 친절하시고 주먹이 맵습니다.', beat.name, 5] : w.star >= 5 ? ['문 앞까지 올라와 주셨어요. 계단 힘드셨죠.', w.name, 5] : w.star >= 3 ? w.late ? ['늦었지만 땀 흘리시는 걸 보고 별 하나 더 드려요.', w.name, w.star] : ['상자는 찌그러졌는데 기사님 표정이 무서워서 말 못 했어요.', w.name, w.star] : ['상자가 하늘에서 떨어졌어요.', w.name, w.star];
   return { rows, sum, title, review, star: star(d) };
 }
+// 최고 수입을 고친다. 전에 세운 기록을 넘겼을 때만 true
+export function record(s, sum) { if (!(sum > s.best)) return false; const hit = s.best > 0; s.best = sum; return hit }
 // 산다. 돈이 모자라거나 이미 있으면 false
 export function buy(s, id, g) { if (s.money < g.p || !g.use && s.own[id]) return false; s.money -= g.p; g.use ? s.cnt[id] = (s.cnt[id] || 0) + 1 : s.own[id] = 1; return true }
 // 하루를 닫는다. 정한 개수를 전했으면 다음 날로 간다. 빚은 지지 않는다

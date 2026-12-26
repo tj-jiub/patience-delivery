@@ -23,3 +23,8 @@ test('저장: 정상 값은 그대로, 비었거나 이상하거나 아주 큰 �
   a.equal(clean({ day: 1.5 }).day, 1); a.equal(clean({ day: '3', money: '7000' }).day, 3); a.equal(clean({ money: '7000' }).money, 7000);
   const big = clean({ day: 1e308, money: 1e308, best: 1e308, cnt: { calm: 1e308 }, log: { en: 1e308, ko: -4 } }); a.equal(big.day, 9999); a.equal(big.money, 999999999); a.equal(big.best, 999999999); a.equal(big.cnt.calm, 999); a.equal(big.log.ko, 0); a.ok(dayOf(big.day).homes.length);
   for (const t of [99, -1, 'x', 1.5, null]) a.equal(clean({ taste: t }).taste, 1); a.equal(clean({ taste: 2 }).taste, 2) });
+test('최고 수입: 전 기록을 넘긴 날만 새 기록', () => { const s = { best: 0 }, is = (sum, hit, best) => { a.equal(R.record(s, sum), hit, String(sum)); a.equal(s.best, best, String(sum)) };
+  is(30000, false, 30000); // 첫 기록은 알리지 않는다
+  is(30000, false, 30000); is(29999, false, 30000); is(30001, true, 30001);
+  for (const v of [0, -50000, NaN, undefined, null, '', 'abc']) is(v, false, 30001);
+  is(999999999999, true, 999999999999) });
