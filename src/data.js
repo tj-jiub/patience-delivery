@@ -65,9 +65,9 @@ export const GOODS = {
 };
 export const BAG = ['calm', 'patch', 'drink', 'bat', 'gun'];
 export const RIDE = {
-  bike: { n: '자전거', top: 8.6, acc: .9, brake: 2.6, cap: 5, r: .4, pts: [.45, -.45], turn: 1.7, lean: .3, eye: 1.46, back: -.46, fall: 5 },
-  motor: { n: '오토바이', top: 17, acc: .95, brake: 2.4, cap: 10, r: .42, pts: [.6, -.6], turn: 1.45, lean: .42, eye: 1.46, back: -.2, fall: 7.5 },
-  van: { n: '경상용차', top: 15.5, acc: .7, brake: 2.8, cap: 20, r: .74, pts: [.95, -.95], turn: 1.05, lean: 0, eye: 1.62, back: .38, fall: 99 },
+  bike: { n: '자전거', top: 8.6, acc: .9, brake: 2.6, cap: 5, r: .4, pts: [.45, -.45], turn: 1.7, lean: .3, eye: 1.44, back: -.26, fall: 5 },
+  motor: { n: '오토바이', top: 17, acc: .95, brake: 2.4, cap: 10, r: .42, pts: [.6, -.6], turn: 1.45, lean: .42, eye: 1.43, back: -.06, fall: 7.5 },
+  van: { n: '경상용차', top: 15.5, acc: .7, brake: 2.8, cap: 20, r: .74, pts: [.95, -.95], turn: 1.05, lean: 0, eye: 1.57, back: .69, fall: 99 },
 };
 
 export const SAY = {
