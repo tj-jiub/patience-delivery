@@ -16,3 +16,10 @@ test('이야기 대사가 사람과 날짜에 맞는다', async () => { globalTh
   t.MID.forEach((m, d) => { for (const [n] of m) a.ok(n <= DAYS[d].need, `${d}`) }); const lines = [t.DAY, t.NIGHT, Object.values(t.AFTER), Object.values(t.LAST), [t.PARK, t.GIVE, t.LEAVE]].flat(2); for (const [, s] of lines) a.ok(s.length <= 46, s);
   // 예전 저장, 이상한 값으로도 멈추지 않는다
   for (const s of [{ day: 0 }, { day: 7 }, { day: 7, end: 'give' }, { day: 40, end: 'x' }]) { const H = structuredClone(HOME), dd = dayOf(s.day); dress(s, H, dd); a.ok(dd.msg.length == 2); if (s.day > 6) a.ok(H.granny.gift) } for (const [e, k] of [[0, 0], [30, 2], [2, 9], [10, 4]]) a.ok(t.TALLY(e, k).every(l => l[1] && !/NaN|undefined/.test(l[1]))) });
+test('저장: 정상 값은 그대로, 비었거나 이상하거나 아주 큰 값은 고쳐서 연다', async () => { const { clean } = await import('../src/save.js'); const fresh = { day: 0, money: 0, own: {}, cnt: { calm: 1, patch: 1 }, taste: 1, best: 0, log: { en: 0, ko: 0 } };
+  const ok = { day: 9, money: 50000, own: { glove: 1, van: 1 }, cnt: { calm: 0, drink: 3 }, taste: 0, best: 90000, log: { en: 12, ko: 2 }, seen: 9, end: 'give' }; a.deepEqual(clean(ok), ok);
+  for (const v of [null, undefined, '', 'abc', 5, true, [], {}]) a.deepEqual(clean(v), fresh, String(v));
+  for (const bad of [null, -1, 'abc', '', NaN, Infinity, true, [], {}]) { const s = clean({ day: bad, money: bad, best: bad, own: bad, cnt: bad, log: bad }); a.equal(s.day, 0); a.equal(s.money, 0); a.equal(s.best, 0); a.deepEqual(s.own, {}); a.deepEqual(s.log, fresh.log); a.equal(typeof s.cnt, 'object'); for (const n of Object.values(s.cnt)) a.ok(Number.isInteger(n) && n >= 0) }
+  a.equal(clean({ day: 1.5 }).day, 1); a.equal(clean({ day: '3', money: '7000' }).day, 3); a.equal(clean({ money: '7000' }).money, 7000);
+  const big = clean({ day: 1e308, money: 1e308, best: 1e308, cnt: { calm: 1e308 }, log: { en: 1e308, ko: -4 } }); a.equal(big.day, 9999); a.equal(big.money, 999999999); a.equal(big.best, 999999999); a.equal(big.cnt.calm, 999); a.equal(big.log.ko, 0); a.ok(dayOf(big.day).homes.length);
+  for (const t of [99, -1, 'x', 1.5, null]) a.equal(clean({ taste: t }).taste, 1); a.equal(clean({ taste: 2 }).taste, 2) });

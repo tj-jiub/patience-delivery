@@ -1,7 +1,7 @@
 // 소리는 전부 즉석에서 만든다. 음원 파일이 없다.
-let ac, out, nb, on = localStorage.pd_mute != '1';
+let ac, out, nb, on = true; try { on = localStorage.pd_mute != '1' } catch { } // 저장을 막은 브라우저에서도 열려야 한다
 export const muted = () => !on;
-export function toggle() { on = !on; localStorage.pd_mute = on ? '0' : '1'; if (out) out.gain.value = on ? .7 : 0; return on }
+export function toggle() { on = !on; try { localStorage.pd_mute = on ? '0' : '1' } catch { } if (out) out.gain.value = on ? .7 : 0; return on }
 export function wake() { if (ac) return ac.resume(); try { ac = new (window.AudioContext || window.webkitAudioContext) } catch { return } out = ac.createGain(); out.gain.value = on ? .7 : 0; out.connect(ac.createDynamicsCompressor()).connect(ac.destination); nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1 }
 const ok = () => ac && ac.state == 'running' && on;
 function tone(a, b, d, v, type = 'sine', at = 0) { if (!ok()) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + .02) }
