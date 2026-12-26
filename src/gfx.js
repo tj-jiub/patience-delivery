@@ -25,10 +25,33 @@ export function haze(sun, col, k, night = 0) { const v = a => `vec3(${a.map(x =>
   C.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif'; C.fog_vertex = '#ifdef USE_FOG\nvFogW=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;\n#endif'; C.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogNear;uniform float fogFar;varying vec3 vFogW;\n#endif';
   C.fog_fragment = `#ifdef USE_FOG\nfloat fogD=length(vFogW);vec3 fogW=vFogW/max(fogD,.001);float fogS=pow(max(dot(fogW,${v(sun)}),0.),5.);float fogF=1.-exp(-pow(max(fogD-fogNear*.3,0.)/fogFar*1.5,1.35));fogF*=mix(1.,.45,smoothstep(12.,75.,cameraPosition.y+vFogW.y));gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor+${v(col)}*fogS*${k.toFixed(3)},fogF);\n#endif` }
 
+// 살과 잎은 빛이 조금 비쳐 나오고, 사람은 해를 등지면 가장자리가 빛난다. 빛마다 계산하므로 그늘에서는 저절로 꺼진다
+// 전후 비교: __g.st.look.value.set(투과, 가장자리, 빛줄기). 0이면 꺼진다
+// 휴대폰에서는 재질 준비가 늦어지지 않게 아예 넣지 않는다
+const LITE = matchMedia('(pointer:coarse)').matches; export const LOOK = { value: new T.Vector3(...(LITE ? [0, 0, 0] : [1, 1, 1])) };
+export function glowEdge(m, kind) { if (LITE) return m;
+  const old = m.onBeforeCompile; m.defines = { ...m.defines, ['L_' + kind]: 1 };
+  m.onBeforeCompile = (s, r) => { old?.call(m, s, r); s.uniforms.uL = LOOK; s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+    uniform vec3 uL;
+    void RE_Direct_Look(const in IncidentLight directLight,const in vec3 geometryPosition,const in vec3 geometryNormal,const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in PhysicalMaterial material,inout ReflectedLight reflectedLight){
+      RE_Direct_Physical(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+      float nl=dot(geometryNormal,directLight.direction),nv=saturate(dot(geometryNormal,geometryViewDir)),bk=saturate(-dot(geometryViewDir,directLight.direction));vec3 c=directLight.color*RECIPROCAL_PI;
+      #ifdef L_SKIN
+      reflectedLight.directDiffuse+=uL.x*c*material.diffuseContribution*vec3(.2,.075,.05)*smoothstep(-.4,.1,nl)*(1.-smoothstep(.05,.6,nl));
+      #endif
+      #ifdef L_LEAF
+      reflectedLight.directDiffuse+=uL.x*c*material.diffuseContribution*vec3(1.15,1.2,.4)*(max(-nl,0.)*.7+pow(bk,4.)*1.5);
+      #else
+      reflectedLight.directSpecular+=uL.y*c*pow(1.-nv,3.5)*(.12+bk*bk)*smoothstep(-.35,.25,nl)*.9;
+      #endif
+    }
+    #undef RE_Direct
+    #define RE_Direct RE_Direct_Look`) }; return m }
+
 // ---------- 후처리
 const VS = 'varying vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,1.,1.);}', tri = () => { const g = new T.BufferGeometry; g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); return g };
 const pass = (fs, uniforms, o = {}) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false, toneMapped: false, fog: false, ...o });
-export function post(ren, sc, cam, { samples = 4, grade = [1, 1, 1] } = {}) {
+export function post(ren, sc, cam, { samples = 4, grade = [1, 1, 1], sun = null, ray = 0 } = {}) {
   const HF = { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: false }, A = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples }); A.depthTexture = new T.DepthTexture(4, 4, T.FloatType); const G = new T.WebGLRenderTarget(4, 4, HF), B = Array.from({ length: 5 }, () => new T.WebGLRenderTarget(4, 4, HF)), S = new T.Scene, C = new T.Camera, Q = new T.Mesh(tri(), null); Q.frustumCulled = false; S.add(Q); S.matrixWorldAutoUpdate = false;
   const U = { q: 2, ssr: 0 }, run = (m, to, clear) => { Q.material = m; ren.setRenderTarget(to); if (clear) ren.clear(); ren.render(S, C) };
   const uG = { tD: { value: A.depthTexture }, tC: { value: A.texture }, tN: { value: NOISE }, px: { value: new T.Vector2 }, tn: { value: new T.Vector2 }, nf: { value: new T.Vector2 }, iv: { value: new T.Matrix4 }, vm: { value: new T.Matrix4 }, cp: { value: new T.Vector3 }, wet: { value: 0 }, ssr: { value: 0 } };
@@ -48,18 +71,24 @@ export function post(ren, sc, cam, { samples = 4, grade = [1, 1, 1] } = {}) {
       gl_FragColor=vec4(R,ao);}`, uG);
   // 그늘과 반사를 원래 그림에 얹는다. 팔과 손에 든 물건보다 먼저 그려진다
   const lay = new T.Mesh(tri(), pass('varying vec2 u;uniform sampler2D tG;uniform vec2 px;void main(){vec4 a=vec4(0.);for(int i=0;i<9;i++)a+=texture2D(tG,u+(vec2(i%3,i/3)-1.)*px*1.33);gl_FragColor=a/9.;}', { tG: { value: G.texture }, px: { value: new T.Vector2 } }, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.SrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor })); lay.renderOrder = -999; lay.frustumCulled = false; lay.layers.set(1); lay.matrixAutoUpdate = false; sc.add(lay);
+  // 빛줄기. 해 둘레의 밝은 하늘을 해 쪽으로 길게 문지른다. 건물과 나무에 가린 곳은 줄기가 끊긴다. 4분의 1 크기로 두 번 나눠 계산한다
+  const X = [0, 1].map(() => new T.WebGLRenderTarget(4, 4, HF)), sp = { value: new T.Vector2 }, asp = { value: 1 }, sv = new T.Vector3, sd = new T.Vector3;
+  const mX = pass(`varying vec2 u;uniform sampler2D tD,tC;uniform vec2 sp;uniform float asp;
+    void main(){float n=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));vec2 d=(sp-u)*.85/16.;vec3 a=vec3(0.);float w=0.,k=1.;for(int i=0;i<16;i++){vec2 p=u+d*(float(i)+n);if(p.x>0.&&p.x<1.&&p.y>0.&&p.y<1.&&textureLod(tD,p,0.).r>.99999){vec2 q=(p-sp)*vec2(asp,1.);a+=min(textureLod(tC,p,0.).rgb,vec3(6.))*exp(-dot(q,q)*9.)*k;}w+=k;k*=.95;}gl_FragColor=vec4(a/w,1.);}`, { tD: { value: A.depthTexture }, tC: { value: A.texture }, sp, asp });
+  const mY = pass('varying vec2 u;uniform sampler2D t;uniform vec2 sp;void main(){vec2 d=(sp-u)*.85/16./6.;vec3 a=vec3(0.);for(int i=0;i<7;i++)a+=texture2D(t,u+d*(float(i)-3.)*1.6).rgb;gl_FragColor=vec4(a/7.,1.);}', { t: { value: X[0].texture }, sp });
   const mD = pass('varying vec2 u;uniform sampler2D t;uniform vec2 px;uniform float f;void main(){vec3 a=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec3 c=texture2D(t,u+(vec2(i&1,i>>1)*2.-1.)*px).rgb;float l=max(c.r,max(c.g,c.b)),k=f>0.?1./(1.+l):1.;c=min(c,vec3(24.));if(f>0.)c*=max(0.,l-f)/max(l,.001);a+=c*k;w+=k;}gl_FragColor=vec4(a/w,1.);}', { t: { value: null }, px: { value: new T.Vector2 }, f: { value: 0 } });
   const mU = pass('varying vec2 u;uniform sampler2D t;uniform vec2 px;void main(){vec3 a=texture2D(t,u).rgb*2.;for(int i=0;i<4;i++)a+=texture2D(t,u+(vec2(i&1,i>>1)*2.-1.)*px).rgb+texture2D(t,u+vec2(i<2?float(i*2-1):0.,i<2?0.:float(i*2-5))*px*1.4).rgb*.5;gl_FragColor=vec4(a/8.,1.);}', { t: { value: null }, px: { value: new T.Vector2 } }, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor });
-  const mF = pass(`varying vec2 u;uniform sampler2D t,b;uniform vec2 px;uniform float bk,sh,tm;uniform vec3 gr;
+  const mF = pass(`varying vec2 u;uniform sampler2D t,b,x;uniform vec2 px;uniform float bk,sh,tm,xk;uniform vec3 gr;
     #include <tonemapping_pars_fragment>
     void main(){vec3 c=texture2D(t,u).rgb,n=texture2D(t,u+vec2(0.,px.y)).rgb,s=texture2D(t,u-vec2(0.,px.y)).rgb,e=texture2D(t,u+vec2(px.x,0.)).rgb,w=texture2D(t,u-vec2(px.x,0.)).rgb;
       vec3 lo=min(c,min(min(n,s),min(e,w))),hi=max(c,max(max(n,s),max(e,w)));c=clamp(c+(c*4.-n-s-e-w)*sh,lo*.9,hi*1.1);
-      c+=texture2D(b,u).rgb*bk;c=ACESFilmicToneMapping(c);
+      c+=texture2D(b,u).rgb*bk;if(xk>0.)c+=texture2D(x,u).rgb*xk;c=ACESFilmicToneMapping(c);
       float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.06);c*=mix(vec3(.99,1.,1.02),gr,smoothstep(.05,.65,l));c=c*(1.+.09*(c-.5)*(1.-c)*4.);
-      vec2 q=u-.5;c*=1.-dot(q,q)*.42;c=clamp(c,0.,1.);c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));c+=(fract(sin(dot(gl_FragCoord.xy+tm,vec2(12.9898,78.233)))*43758.5453)-.5)*.014;gl_FragColor=vec4(c,1.);}`, { t: { value: A.texture }, b: { value: B[0].texture }, px: { value: new T.Vector2 }, bk: { value: .1 }, sh: { value: .09 }, tm: { value: 0 }, gr: { value: new T.Vector3(...grade) }, toneMappingExposure: { value: 1 } });
+      vec2 q=u-.5;c*=1.-dot(q,q)*.42;c=clamp(c,0.,1.);c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));c+=(fract(sin(dot(gl_FragCoord.xy+tm,vec2(12.9898,78.233)))*43758.5453)-.5)*.014;gl_FragColor=vec4(c,1.);}`, { t: { value: A.texture }, b: { value: B[0].texture }, x: { value: X[1].texture }, xk: { value: 0 }, px: { value: new T.Vector2 }, bk: { value: .1 }, sh: { value: .09 }, tm: { value: 0 }, gr: { value: new T.Vector3(...grade) }, toneMappingExposure: { value: 1 } });
   const v2 = new T.Vector2; let sz = '', n = 0;
   return Object.assign(U, { A, grade: mF.uniforms,
-    size() { ren.getDrawingBufferSize(v2); const k = v2.x + 'x' + v2.y; if (k == sz) return; sz = k; const [w, h] = [v2.x, v2.y], half = (a, i) => Math.max(1, a >> i); A.setSize(w, h); G.setSize(half(w, 1), half(h, 1)); B.forEach((t, i) => t.setSize(half(w, i + 1), half(h, i + 1))); uG.px.value.set(2 / w, 2 / h); lay.material.uniforms.px.value.set(2 / w, 2 / h); mF.uniforms.px.value.set(1 / w, 1 / h) },
+    size() { ren.getDrawingBufferSize(v2); const k = v2.x + 'x' + v2.y; if (k == sz) return; sz = k; const [w, h] = [v2.x, v2.y], half = (a, i) => Math.max(1, a >> i); A.setSize(w, h); G.setSize(half(w, 1), half(h, 1)); for (const t of X) t.setSize(half(w, 2), half(h, 2)); B.forEach((t, i) => t.setSize(half(w, i + 1), half(h, i + 1))); uG.px.value.set(2 / w, 2 / h); lay.material.uniforms.px.value.set(2 / w, 2 / h); mF.uniforms.px.value.set(1 / w, 1 / h) },
     // 세상 → 그늘과 반사 → 팔 → 빛 번짐 → 색
-    draw(world, arms) { this.size(); A.resolveDepthBuffer = U.q > 1; ren.setRenderTarget(A); ren.clear(); world(); const on = U.q > 1; lay.visible = on; if (on) { cam.projectionMatrix; uG.tn.value.set(1 / cam.projectionMatrix.elements[0], 1 / cam.projectionMatrix.elements[5]); uG.nf.value.set(cam.near, cam.far); uG.iv.value.copy(cam.matrixWorld); uG.vm.value.copy(cam.matrixWorldInverse); uG.cp.value.setFromMatrixPosition(cam.matrixWorld); uG.ssr.value = U.ssr; run(mG, G) } A.resolveDepthBuffer = false; ren.setRenderTarget(A); ren.clearDepth(); arms();
+    draw(world, arms) { this.size(); A.resolveDepthBuffer = U.q > 1; ren.setRenderTarget(A); ren.clear(); world(); const on = U.q > 1; lay.visible = on; if (on) { cam.projectionMatrix; uG.tn.value.set(1 / cam.projectionMatrix.elements[0], 1 / cam.projectionMatrix.elements[5]); uG.nf.value.set(cam.near, cam.far); uG.iv.value.copy(cam.matrixWorld); uG.vm.value.copy(cam.matrixWorldInverse); uG.cp.value.setFromMatrixPosition(cam.matrixWorld); uG.ssr.value = U.ssr; run(mG, G) }
+      let xk = 0; if (on && ray && sun && LOOK.value.z) { const f = -sd.copy(sun).transformDirection(cam.matrixWorldInverse).z; if (f > .05) { sv.copy(sun).multiplyScalar(100).add(uG.cp.value).project(cam); sp.value.set(sv.x * .5 + .5, sv.y * .5 + .5); asp.value = cam.aspect; const o = Math.max(Math.abs(sv.x), Math.abs(sv.y)); xk = ray * LOOK.value.z * Math.max(0, Math.min(1, (1.7 - o) / .7)) } } if (xk > 0) { run(mX, X[0]); run(mY, X[1]) } mF.uniforms.xk.value = xk; A.resolveDepthBuffer = false; ren.setRenderTarget(A); ren.clearDepth(); arms();
       if (U.q > 0) { let src = A; B.forEach((t, i) => { mD.uniforms.t.value = src.texture; mD.uniforms.px.value.set(.5 / t.width, .5 / t.height); mD.uniforms.f.value = i ? 0 : .9; run(mD, t); src = t }); for (let i = 4; i > 0; i--) { mU.uniforms.t.value = B[i].texture; mU.uniforms.px.value.set(1 / B[i].width, 1 / B[i].height); run(mU, B[i - 1]) } } mF.uniforms.tm.value = n++ % 97; mF.uniforms.toneMappingExposure.value = ren.toneMappingExposure; run(mF, null) } }) }

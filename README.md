@@ -2,7 +2,7 @@
 
 한국 시내를 달리고 엘리베이터 없는 빌라의 계단을 올라 택배와 음식을 전하는 1인칭 웹게임. 진상을 만나면 참거나 싸운다. PC와 휴대폰 브라우저에서 돌아간다.
 
-**바로 하기: https://tj-jiub.github.io/patience-delivery/** (PC는 크롬 권장, 휴대폰은 가로로)
+**바로 하기: https://tj-jiub.github.io/patience-delivery/** (PC는 크롬 권장, 휴대폰은 가로로. 방향 고정 상태면 화면이 저절로 눕는다)
 
 ![오토바이를 타고 큰길을 달리는 화면](public/og.jpg)
 
@@ -42,10 +42,12 @@
 | `src/events.js` | 무전, 도둑, 사장 |
 | `src/main.js`, `src/view.js`, `src/hud.js` | 조작과 연결 / 카메라와 1인칭 팔 / 화면 표시 |
 
+더 읽을 것: [제품](PRODUCT.md), [디자인](DESIGN.md), [보안](SECURITY.md), [작업 규칙](CLAUDE.md)
+
 검사: `npm run build && npm test` (Chrome 필요, 약 4분). 일부만: `node scripts/play.mjs dist 싸움,탈것`.
 
 끊김을 막는 규칙: 조명 개수가 바뀌면 모든 재질이 새로 만들어진다. 새 조명을 넣으면 `stage.js`의 `warm`, `warm2`에서 미리 준비한다. 투과 유리(transmission)는 장면을 한 번 더 그리므로 쓰지 않는다.
 
-소품을 다시 만들 때만: `node scripts/polyhaven.mjs` 후 Blender로 `blender/props.py`.
+소품을 다시 만들 때만: `node scripts/polyhaven.mjs` 후 Blender로 `blender/props.py`. 그다음 휴대폰용 그림을 `python scripts/lite.py`로 다시 만든다.
 
 엔진 three.js(MIT), Rapier(Apache-2.0). 사람 MakeHuman(CC0), 소품·재질·하늘 Poly Haven(CC0), 글꼴 Gothic A1(OFL). 소리는 코드로 만든다.

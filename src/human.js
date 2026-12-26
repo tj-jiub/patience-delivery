@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import{GLTFLoader}from'three/addons/loaders/GLTFLoader.js';
 import{clone}from'three/addons/utils/SkeletonUtils.js';
-import{V,Q,cl,damp,ease,qx,qy,qz,lerp}from'./util.js';
-import META from'./humans.json';
+import{V,Q,cl,damp,ease,qx,qy,qz,lerp,DIR}from'./util.js';
+import META from'./humans.json';import{glowEdge}from'./gfx.js';
 const loader=new GLTFLoader(),cache={};
 // 투과 유리는 화면에 들어올 때마다 장면 전체를 한 번 더 그린다. 반투명 유리로 바꾼다
 const glass=g=>{g.scene.traverse(o=>{for(const m of[].concat(o.material||[]))if(m.transmission>0){m.transmission=0;m.transmissionMap=null;m.thickness=0;m.transparent=true;m.opacity=.42;m.depthWrite=false}});return g};
-export const loadGLB=n=>cache[n]??=loader.loadAsync(`./models/${n}.glb`).then(glass);
+export const loadGLB=n=>cache[n]??=loader.loadAsync(`${DIR}models/${n}.glb`).then(glass);
 const DIRS={ual:['upperarm_l','lowerarm_l'],lal:['lowerarm_l','hand_l'],uar:['upperarm_r','lowerarm_r'],lar:['lowerarm_r','hand_r'],thl:['thigh_l','calf_l'],cal:['calf_l','foot_l'],thr:['thigh_r','calf_r'],car:['calf_r','foot_r'],ftl:['foot_l','ball_l'],ftr:['foot_r','ball_r']};
 const ARM=new Set(['ual','lal','uar','lar']), FING=['thumb','index','middle','ring','pinky'];
 export const POSE={
@@ -28,7 +28,7 @@ const gm=new Map;function gray(t){if(!t?.image)return t;if(gm.has(t))return gm.g
 export class Human{
  constructor(gltf,key){this.key=key;this.meta=META[key];this.root=new THREE.Group();this.root.updateMatrixWorld=function(f){if(this.visible||f)THREE.Object3D.prototype.updateMatrixWorld.call(this,f)};this.fig=clone(gltf.scene);this.root.add(this.fig);this.b={};this.mats=[];
   this.fig.traverse(o=>{if(o.isBone)this.b[o.name]=o;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;const m=o.material=o.material.clone();this.mats.push(m);if(m.transparent||m.alphaTest){m.transparent=false;m.alphaTest=.42;m.side=2;m.depthWrite=true}
-    if(/skin/.test(m.name))m.roughness=.5;if(/hair|brow/.test(m.name)&&key=='granny')m.map=gray(m.map);if(o.morphTargetDictionary?.blink!==undefined)this.face=o}});
+    if(/skin/.test(m.name))m.roughness=.5;glowEdge(m,/skin/.test(m.name)?'SKIN':'CLOTH');if(/hair|brow/.test(m.name)&&key=='granny')m.map=gray(m.map);if(o.morphTargetDictionary?.blink!==undefined)this.face=o}});
   this.root.updateMatrixWorld(true);this.bones=[];this.fig.traverse(o=>{if(o.isBone){o.userData.r={q:o.getWorldQuaternion(Q()),l:o.quaternion.clone(),w:Q()};this.bones.push(o)}});
   const wp=n=>this.b[n].getWorldPosition(V());this.rest={};for(const[k,[a,b]]of Object.entries(DIRS))if(this.b[b])this.rest[k]=wp(b).sub(wp(a)).normalize();this.dirOf=Object.fromEntries(Object.entries(DIRS).map(([k,v])=>[v[0],k]));
   this.pelRest=wp('pelvis');this.footRest=Math.min(wp('foot_l').y,wp('foot_r').y);this.len={u:wp('upperarm_r').distanceTo(wp('lowerarm_r')),l:wp('lowerarm_r').distanceTo(wp('hand_r'))};

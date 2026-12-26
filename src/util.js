@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+// 화면 크기와 손가락 자리. 세로로 든 휴대폰은 화면을 눕혀 그리므로(style.css) 가로세로를 바꿔 읽는다
+const up=matchMedia('(orientation:portrait) and (pointer:coarse)');
+export const SC={get w(){return up.matches?innerHeight:innerWidth},get h(){return up.matches?innerWidth:innerHeight},x:e=>up.matches?e.clientY:e.clientX,y:e=>up.matches?innerWidth-e.clientX:e.clientY,low:el=>{const r=el.getBoundingClientRect();return up.matches?innerWidth-r.left:r.bottom}};
+// 휴대폰은 작게 줄인 그림을 쓴다. scripts/lite.py 가 만든다
+export const DIR=matchMedia('(pointer:coarse)').matches?'./lite/':'./';
 export const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), Q=()=>new THREE.Quaternion();
 export const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)), lerp=(a,b,t)=>a+(b-a)*t, ease=t=>{t=cl(t);return t*t*(3-2*t)};
 export const damp=(a,b,r,dt)=>lerp(a,b,1-Math.exp(-r*dt));
