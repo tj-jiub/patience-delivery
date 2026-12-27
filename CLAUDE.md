@@ -73,3 +73,4 @@
 - **물건을 던지면 `Cannot read properties of undefined (reading 'clone')`** → `G.dent`에 맞은 자리를 넘기게 바꾸면서 던진 물건 쪽(`onCrash`)을 빠뜨림 → 함수가 받는 값을 바꾸면 `grep`으로 부르는 곳을 모두 찾아 고친다.
 - **부딪히는 순간 0.1초 넘게 멈춤** → 차 전체의 점을 다시 계산함 → 맞은 곳 근처 세모만 쪼개고 나머지는 그대로 옮긴다(`gfx.js` `crumple`). 이 PC에서 30~80ms, 가장 센 충돌은 약 150ms.
 - **클라우드에서 `play.mjs`가 크롬을 못 찾음** → 설치된 크롬 대신 `/opt/pw-browsers/chromium`이 있다 → `.shots/`에 복사본을 만들어 `executablePath`와 `--use-angle=swiftshader`로 바꾸고, `serve.mjs` 경로를 `../scripts/`로 고쳐 돌린다.
+- **그래픽 칩 없는 곳에서 걷기 검사가 실패(스틱 값은 맞는데 자리가 그대로)** → 초당 2장쯤만 그리고 게임은 한 장에 0.05초까지만 진행해서, 1.5초를 기다려도 게임 시간은 0.15초 → 검사는 시계 시간(`waitForTimeout`)이 아니라 게임 시간(`play.mjs` `played`)을 기다린다.
