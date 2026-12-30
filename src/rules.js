@@ -20,6 +20,8 @@ export function settle(d, total = 5) {
 }
 // 최고 수입을 고친다. 전에 세운 기록을 넘겼을 때만 true
 export function record(s, sum) { if (!(sum > s.best)) return false; const hit = s.best > 0; s.best = sum; return hit }
+// 하루 끝 화면의 한 줄. "참는다"를 누른 횟수와 뻗게 한 사람 수
+export const tally = d => { const n = v => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0).toLocaleString('ko-KR'); return `오늘 참은 횟수 ${n(d?.endured)}번 · 눕힌 사람 ${n(d?.kos)}명` };
 // 산다. 돈이 모자라거나 이미 있으면 false
 export function buy(s, id, g) { if (s.money < g.p || !g.use && s.own[id]) return false; s.money -= g.p; g.use ? s.cnt[id] = (s.cnt[id] || 0) + 1 : s.own[id] = 1; return true }
 // 하루를 닫는다. 정한 개수를 전했으면 다음 날로 간다. 빚은 지지 않는다

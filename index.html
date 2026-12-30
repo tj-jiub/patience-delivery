@@ -8,7 +8,7 @@
 <div id="pause" hidden><div class="card"><h1>잠깐 쉬는 중</h1><button id="pr">계속</button><button id="ps" class="sub">소리</button><button id="pe" class="sub">퇴근하기</button></div></div>
 <div id="shop" hidden><div class="sheet"><nav></nav><p class="hi"></p><ul></ul><footer><span>지갑</span><b class="cash"></b><button class="x">나가기</button></footer></div></div>
 <div id="talk" hidden><button class="skip">건너뛰기</button><div class="b"><p class="n"></p><p class="s"></p><i class="go"></i><div class="pick" hidden></div></div></div>
-<div id="end" hidden><div class="pic"></div><div class="r"><p class="eb"></p><h1></h1><dl></dl><div class="tot"><span>번 돈</span><b></b></div><q></q><div class="go"><button id="again"></button><button id="store" class="sub">상점 들르기</button><span></span></div></div></div>
+<div id="end" hidden><div class="pic"></div><div class="r"><p class="eb"></p><h1></h1><p class="tally"></p><dl></dl><div class="tot"><span>번 돈</span><b></b></div><q></q><div class="go"><button id="again"></button><button id="store" class="sub">상점 들르기</button><span></span></div></div></div>
 <script>
 // 실패하면 까닭을 화면에 보여 준다. 브라우저가 도중에 꺼 버린 적이 있으면 가벼운 화면으로 다시 연다
 (function(){var S={get:function(k){try{return sessionStorage.getItem(k)}catch(e){}},set:function(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};window.killed=S.get('run')=='1'||S.get('low')=='1';if(window.killed)S.set('low','1');S.set('run','1');addEventListener('pagehide',function(){S.set('run','0')});addEventListener('pageshow',function(){S.set('run','1')});
