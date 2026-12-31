@@ -28,3 +28,6 @@ test('최고 수입: 전 기록을 넘긴 날만 새 기록', () => { const s = 
   is(30000, false, 30000); is(29999, false, 30000); is(30001, true, 30001);
   for (const v of [0, -50000, NaN, undefined, null, '', 'abc']) is(v, false, 30001);
   is(999999999999, true, 999999999999) });
+test('하루 끝 한 줄: 참은 횟수와 눕힌 사람 수, 비었거나 이상한 값은 0', () => { a.equal(R.tally(R.newDay()), '오늘 참은 횟수 0번 · 눕힌 사람 0명'); a.equal(R.tally({ endured: 5, kos: 2 }), '오늘 참은 횟수 5번 · 눕힌 사람 2명');
+  for (const v of [undefined, null, {}, { endured: NaN, kos: -3 }, { endured: 'abc', kos: null }, { endured: Infinity, kos: [] }]) a.equal(R.tally(v), R.tally(R.newDay()), JSON.stringify(v));
+  a.equal(R.tally({ endured: 1234567.8, kos: 1e12 }), '오늘 참은 횟수 1,234,567번 · 눕힌 사람 1,000,000,000,000명') });
